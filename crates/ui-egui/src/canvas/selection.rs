@@ -532,11 +532,14 @@ pub(super) fn selection_bar(
         if !body.rect.intersects(egui::Rect::from_points(&screen)) {
             return false;
         }
+        // Fork-only: the lookups' balloon opens under the selected words.
+        session.lookup_anchor = Some(egui::Rect::from_points(&screen).left_bottom());
         screen.map(|p| body.view.to_doc(p)).to_vec()
     };
     // A comment or a replacement sits on one page: across pages, only markup and Copy.
     let across_pages = selection.pages().start() != selection.pages().end();
     let mut chosen = None;
+    let mut lookup = None;
     TaskBar::fixed(tl!("Selection"), &anchor).show(ui, body.rect, |ui, _| {
         for (label, action) in [
             (tl!("Add comment"), SelectionAction::Note),
@@ -553,7 +556,19 @@ pub(super) fn selection_bar(
         if Button::new(tl!("Copy")).enabled(can_copy).show(ui).clicked() {
             chosen = Some(SelectionAction::Copy);
         }
+        // Fork-only: the selected words translated or looked up (⌘T / ⌘D).
+        for (label, kind) in [("Traduzir", crate::lookup::LookupKind::Translate), ("Dicionário", crate::lookup::LookupKind::Dictionary)] {
+            if Button::new(label).show(ui).clicked() {
+                lookup = Some(kind);
+            }
+        }
     });
+    if let Some(kind) = lookup {
+        // The bar closes, the words stay selected, as after Copy.
+        session.actions_dismissed = Some(selection);
+        session.lookup_request = session.lookup_anchor.map(|at| (kind, at));
+        return false;
+    }
     let Some(action) = chosen else { return false };
     if let SelectionAction::Copy = action {
         // Copying closes the bar but keeps the words selected, for ⌘C or a second action.

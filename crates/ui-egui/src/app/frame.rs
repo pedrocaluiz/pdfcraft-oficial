@@ -8,7 +8,8 @@ impl PdfCraftApp {
     /// the runtime hands over what it gathered since the last frame (the commands fired) and takes this frame's root values,
     /// command states and host. eframe calls the hook once per frame, before the first pass, so
     /// a second pass of the same frame runs on what this call set and fires nothing twice.
-    pub(super) fn prepare_raw_input(&mut self, ctx: &egui::Context, _raw: &mut egui::RawInput) {
+    pub(super) fn prepare_raw_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.take_lookup_keys(ctx, raw);
         self.set_title_bar_choice(ctx, self.title_bar_choice);
         self.control_before_input(ctx);
         embed::before_input(ctx, |output| {
@@ -22,5 +23,51 @@ impl PdfCraftApp {
             FrameInput::new(self.root_env(ctx)).commands(commands).host(self.host.clone())
         });
         self.last_frame_active = self.active_ids().map(|(_, id)| id);
+    }
+}
+
+impl PdfCraftApp {
+    /// Fork-only: ⌘T and ⌘D on selected page text translate it or look it up. They are taken from the
+    /// frame's input before the runtime fires the catalog's commands, whose ⌘D is Document
+    /// properties: with no selected text, a dialog, a menu or a text field, the keys go on as usual.
+    fn take_lookup_keys(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if self.modal_open() || self.palette_open || ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        if self.active.and_then(|i| self.views.get(i)).and_then(|v| v.selected_text()).is_none_or(|t| t.trim().is_empty()) {
+            return;
+        }
+        let kind_of = |event: &egui::Event| match event {
+            egui::Event::Key { key, pressed: true, modifiers, .. } if modifiers.command && !modifiers.shift && !modifiers.alt => match key {
+                egui::Key::T => Some(crate::lookup::LookupKind::Translate),
+                egui::Key::D => Some(crate::lookup::LookupKind::Dictionary),
+                _ => None,
+            },
+            _ => None,
+        };
+        let mut taken = None;
+        raw.events.retain(|event| match kind_of(event) {
+            Some(kind) => {
+                taken = Some(kind);
+                false
+            }
+            None => true,
+        });
+        if taken.is_some() {
+            self.pending_lookup = taken;
+        }
+    }
+
+    /// Fork-only: the lookup ⌘T or ⌘D asked for, under the selected words, and the open balloon.
+    pub(super) fn lookup_frame(&mut self, ui: &mut egui::Ui) {
+        if let Some(kind) = self.pending_lookup.take()
+            && let Some(view) = self.active.and_then(|i| self.views.get(i))
+            && let Some(text) = view.selected_text()
+        {
+            let at = view.session.lookup_anchor.or_else(|| ui.ctx().pointer_latest_pos()).unwrap_or_else(|| ui.ctx().content_rect().center());
+            self.active_lookup = Some(crate::lookup::ActiveLookup::start(&text, kind, at));
+        }
+        let viewport = ui.ctx().content_rect();
+        crate::lookup::render_balloon(ui, self, viewport);
     }
 }

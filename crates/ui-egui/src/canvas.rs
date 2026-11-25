@@ -299,6 +299,10 @@ pub struct PageSession {
     /// The selection whose action bar was closed by its Copy button: the bar stays hidden
     /// until the selection changes, as it does once a markup button consumes the selection.
     pub(crate) actions_dismissed: Option<TextSelection>,
+    /// Fork-only: the selection bar's Translate or Dictionary, with where its balloon opens.
+    pub(crate) lookup_request: Option<(crate::lookup::LookupKind, egui::Pos2)>,
+    /// Fork-only: under the selected words on screen, where ⌘T / ⌘D open their balloon.
+    pub(crate) lookup_anchor: Option<egui::Pos2>,
     /// A marking tool finished this text selection while a page it covers was still to be read
     /// (or none was drawn): it is marked once they are ([`DocView::tool_marks`]).
     pub(crate) marks_waiting: Option<(QuickTool, TextSelection)>,
@@ -424,6 +428,8 @@ impl PageSession {
             select_dragged: false,
             all_text: false,
             actions_dismissed: None,
+            lookup_request: None,
+            lookup_anchor: None,
             marks_waiting: None,
             texts: HashMap::new(),
             text_links: HashMap::new(),
@@ -2295,6 +2301,11 @@ fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize
     }
     if copy_selected {
         app.execute(ctx, "edit.copy");
+    }
+    if let Some((kind, at)) = app.views[index].session.lookup_request.take()
+        && let Some(text) = app.views[index].selected_text()
+    {
+        app.active_lookup = Some(crate::lookup::ActiveLookup::start(&text, kind, at));
     }
     let copy_comments = std::mem::take(&mut app.views[index].session.comments.copy_request);
     if copy_comments {

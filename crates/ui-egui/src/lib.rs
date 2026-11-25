@@ -40,6 +40,8 @@ mod chrome;
 pub use combine_ui::{CombineView, Lock as CombineLock, SortKey};
 mod commands;
 pub mod control;
+/// Fork-only: Google Translate and Dicio lookups of the selected text.
+mod lookup;
 mod menus;
 mod properties_session;
 /// Header & footer / watermark / background dialog types (tests and automation).
@@ -332,6 +334,10 @@ pub struct PdfCraftApp {
     /// The inverted view keeps pictures as they are (text and line art take the palette); off it
     /// inverts every pixel of the page.
     pub invert_keep_images: bool,
+    /// Fork-only: the Translate or Dictionary balloon open over the pages.
+    pub(crate) active_lookup: Option<lookup::ActiveLookup>,
+    /// Fork-only: ⌘T or ⌘D pressed this frame, run on the selected text once the frame is drawn.
+    pub(crate) pending_lookup: Option<lookup::LookupKind>,
     /// App-wide page decoration only; never part of a PDF edit or render request.
     pub show_page_edge_shadows: bool,
     /// How far a mouse-wheel notch scrolls.

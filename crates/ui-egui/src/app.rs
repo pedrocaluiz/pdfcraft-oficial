@@ -321,6 +321,8 @@ impl PdfCraftApp {
             invert_colors: false,
             invert_palette: pdfcraft_render::InvertPalette::default(),
             invert_keep_images: true,
+            active_lookup: None,
+            pending_lookup: None,
             show_page_edge_shadows: true,
             scroll_speed: scroll_speed::ScrollSpeed::default(),
             invert_middle_drag: false,
@@ -872,6 +874,7 @@ impl PdfCraftApp {
         // Dialogs and notices show in full screen too: a refused field value or a failed save must be seen.
         dialogs::show(self, ui);
         crate::notices::show(self, ui);
+        self.lookup_frame(ui);
         // A notice or progress change made after the notices' turn (a finished job's result) is posted next pass: ask for it.
         if !self.posted_notices.is_empty() || !self.progress_requests.is_empty() {
             ctx.request_repaint();
