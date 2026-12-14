@@ -88,7 +88,7 @@ check-revoke = false
 
 Na raiz do repositório, existe o arquivo `compilar.bat`.
 
-Basta **dar um duplo clique no `compilar.bat`** (ou executá-lo pelo terminal). 
+Basta **dar um duplo clique no `compilar.bat`** (ou executá-lo pelo terminal).
 
 O script configura automaticamente:
 * As variáveis do Cargo (`CARGO_HOME`, `RUSTUP_HOME`, `CARGO_TARGET_DIR`);
